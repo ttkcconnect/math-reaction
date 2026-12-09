@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math Reaction</title>
+<meta name="claude:search" content="Math Reaction is a 2-minute mental maths game. Two cards show expressions using addition, subtraction, multiplication, division, squares and square roots, and you tap the one with the higher value. It tracks score and streak, gets harder as you go, and works on phone and desktop. Similar to a speed maths or number comparison game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f0f8;--panel:#ffffff;--ink:#0e2a47;--muted:#5b7390;--line:#c9d8e8;
+  --card:#ffffff;--card-ink:#0e2a47;--accent:#f2a900;--good:#12a77a;--bad:#e5384f;
+  --good-bg:#d5f5ea;--bad-bg:#fde0e4;--shadow:0 10px 30px rgba(14,42,71,.12);
+  color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1b30;--panel:#12294a;--ink:#eaf2fc;--muted:#8fa8c6;--line:#27436b;
+    --card:#17345c;--card-ink:#f4f8fd;--accent:#ffc93c;--good:#3fe0ae;--bad:#ff6b80;
+    --good-bg:#12503f;--bad-bg:#5a2030;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1b30;--panel:#12294a;--ink:#eaf2fc;--muted:#8fa8c6;--line:#27436b;
+  --card:#17345c;--card-ink:#f4f8fd;--accent:#ffc93c;--good:#3fe0ae;--bad:#ff6b80;
+  --good-bg:#12503f;--bad-bg:#5a2030;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{height:100%;max-width:880px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.stat small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
+.stat b{font-size:clamp(1.5rem,5vw,2.2rem);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+#timeStat.low b{color:var(--bad)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--accent);border-radius:99px;transition:width .1s linear}
+.prompt{text-align:center;color:var(--muted);font-weight:500;min-height:1.4em}
+.board{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0;position:relative}
+.card{appearance:none;border:2px solid var(--line);background:var(--card);color:var(--card-ink);border-radius:26px;box-shadow:var(--shadow);
+  font-family:inherit;font-weight:800;font-size:clamp(2rem,8vw,4.2rem);line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  cursor:pointer;padding:12px;min-height:150px;transition:transform .12s,background .15s,border-color .15s}
+.card:hover{transform:translateY(-3px)}
+.card:active{transform:scale(.97)}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.card .val{font-size:clamp(1.1rem,3.5vw,1.7rem);font-weight:700;opacity:0;transition:opacity .15s;font-variant-numeric:tabular-nums}
+.card.reveal .val{opacity:1}
+.card.right{background:var(--good-bg);border-color:var(--good)}
+.card.wrong{background:var(--bad-bg);border-color:var(--bad);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);padding:8px 20px;border-radius:99px;font-weight:800;font-size:1.3rem;opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);transition:opacity .15s,transform .15s;z-index:2}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast.good{background:var(--good);color:#04251b}
+.toast.bad{background:var(--bad);color:#fff}
+.expr{text-align:center;overflow-wrap:anywhere;max-width:100%}
+.card.long{font-size:clamp(1.5rem,5.6vw,2.9rem)}
+.card.xlong{font-size:clamp(1.2rem,4.4vw,2.2rem)}
+.levelrow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.levelrow[data-tier="0"]{--lc:var(--good)}
+.levelrow[data-tier="1"]{--lc:var(--accent)}
+.levelrow[data-tier="2"]{--lc:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--lc,var(--line));border-radius:99px;padding:6px 16px;font-weight:800;transition:border-color .2s}
+.pips{display:flex;gap:4px}
+.pips i{width:18px;height:6px;border-radius:99px;background:var(--line)}
+.pips i.on{background:var(--lc)}
+.levelrow small{color:var(--muted);font-weight:500}
+.hint{text-align:center;color:var(--muted);font-size:.85rem}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px);z-index:5}
+.overlay[hidden]{display:none}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:28px;max-width:420px;width:100%;text-align:center}
+.modal h1,.modal h2{margin:0 0 6px;font-size:clamp(2rem,8vw,2.8rem);font-weight:800;letter-spacing:-.02em}
+.modal p{margin:6px 0 18px;color:var(--muted);line-height:1.45}
+.big{font-size:5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sub{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+.sub div{background:var(--bg);border-radius:14px;padding:8px 4px}
+.sub b{display:block;font-size:1.4rem}
+.sub small{color:var(--muted)}
+.btn{appearance:none;border:0;border-radius:16px;background:var(--accent);color:#2a1d00;font-family:inherit;font-weight:800;font-size:1.2rem;padding:14px 32px;cursor:pointer;width:100%}
+.btn:hover{filter:brightness(1.06)}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (max-width:560px){
+  .app{padding:12px;gap:10px}
+  .board{gap:10px}
+  .card{border-radius:20px}
+}
+@media (max-width:380px){.stat{padding:8px 10px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hud">
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat" id="timeStat"><small>Time</small><b id="time">120</b></div>
+    <div class="stat"><small>Streak</small><b id="streak">0</b></div>
+  </div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="levelrow" id="levelRow" data-tier="0">
+    <span class="pill" aria-live="polite"><span class="pips"><i class="on"></i><i></i><i></i></span><span id="levelName">Easy</span></span>
+    <small id="levelNext">Medium starts at 5 points</small>
+  </div>
+  <div class="prompt" id="prompt">Tap the card with the higher value</div>
+  <div class="board">
+    <button class="card" id="cardA" aria-label="Left card"><span class="expr"></span><span class="val"></span></button>
+    <button class="card" id="cardB" aria-label="Right card"><span class="expr"></span><span class="val"></span></button>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <div class="hint">Keyboard: ← left card, → right card</div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="modal">
+    <h1>Math Reaction</h1>
+    <p>Two cards, one question: which is bigger? You have 2 minutes. Each right answer scores 1 point, and the maths gets harder as you go.</p>
+    <button class="btn" id="startBtn">Start game</button>
+  </div>
+</div>
+
+<div class="overlay" id="overScreen" hidden>
+  <div class="modal">
+    <h2>Game over</h2>
+    <p>Your final score</p>
+    <div class="big" id="finalScore">0</div>
+    <div class="sub">
+      <div><b id="bestStreak">0</b><small>Best streak</small></div>
+      <div><b id="accuracy">0%</b><small>Accuracy</small></div>
+      <div><b id="bestScore">0</b><small>High score</small></div>
+    </div>
+    <button class="btn" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var DURATION=120, LOCK_MS=380;
+  var $=function(id){return document.getElementById(id)};
+  var el={score:$('score'),time:$('time'),streak:$('streak'),fill:$('fill'),timeStat:$('timeStat'),toast:$('toast'),
+    cards:[$('cardA'),$('cardB')],start:$('startScreen'),over:$('overScreen')};
+  var state={running:false,locked:false,score:0,streak:0,bestStreak:0,answered:0,correct:0,end:0,timer:null,pair:null};
+  var best=0;
+  try{best=parseInt(localStorage.getItem('mathReactionBest'),10)||0}catch(e){}
+
+  /*LOGIC_START*/
+  function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+  function pick(arr){return arr[rnd(0,arr.length-1)]}
+
+  // Difficulty tiers by score: 0-4 Easy, 5-9 Medium, 10+ Hard
+  var NAMES=['Easy','Medium','Hard'], STEPS=[5,10];
+  function tierOf(score){return score<STEPS[0]?0:score<STEPS[1]?1:2}
+
+  // Exact rational arithmetic, so fractions compare without rounding error.
+  var SUPD='\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079';
+  function sup(n){return String(n).split('').map(function(d){return SUPD.charAt(+d)}).join('')}
+  function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a||1}
+  function R(n,d){if(d===undefined)d=1;if(d<0){n=-n;d=-d}var g=gcd(n,d);return{n:n/g,d:d/g}}
+  function I(n){return R(n,1)}
+  function radd(x,y){return R(x.n*y.d+y.n*x.d,x.d*y.d)}
+  function rsub(x,y){return R(x.n*y.d-y.n*x.d,x.d*y.d)}
+  function rmul(x,y){return R(x.n*y.n,x.d*y.d)}
+  function cmp(x,y){var l=x.n*y.d,r=y.n*x.d;return l>r?1:l<r?-1:0}
+  function num(x){return x.n/x.d}
+  function fmt(x){var s=x.d===1?String(x.n):x.n+'\u2044'+x.d+' \u2248 '+(x.n/x.d).toFixed(2);return s.split('-').join('\u2212')}
+  function E(t,text,v){return{t:t,text:text,v:v}}
+  function rf(){var d,n;do{d=pick([2,3,4,5,6,8]);n=rnd(1,d-1)}while(gcd(n,d)!==1);return{n:n,d:d}}
+  function ft(f){return f.n+'\u2044'+f.d}
+  function FR(f){return R(f.n,f.d)}
+
+  var G=[[],[],[]];
+  // Easy: basic arithmetic
+  G[0].push(function(){var a=rnd(2,30),b=rnd(2,30);return E('add',a+' + '+b,I(a+b))});
+  G[0].push(function(){var a=rnd(5,40),b=rnd(2,a-1);return E('sub',a+' \u2212 '+b,I(a-b))});
+  G[0].push(function(){var a=rnd(2,9),b=rnd(2,9);return E('mul',a+' \u00d7 '+b,I(a*b))});
+  G[0].push(function(){var b=rnd(2,9),q=rnd(2,9);return E('div',(b*q)+' \u00f7 '+b,I(q))});
+  // Medium: squares, square roots, mixed operations
+  G[1].push(function(){var n=rnd(3,15);return E('sq',n+'\u00b2',I(n*n))});
+  G[1].push(function(){var n=rnd(4,20);return E('sqrt','\u221a'+(n*n),I(n))});
+  G[1].push(function(){var a=rnd(2,30),b=rnd(2,9),c=rnd(2,9);return E('mix',a+' + '+b+' \u00d7 '+c,I(a+b*c))});
+  G[1].push(function(){var a=rnd(3,12),b=rnd(3,12),c=rnd(1,a*b-1);return E('mix',a+' \u00d7 '+b+' \u2212 '+c,I(a*b-c))});
+  G[1].push(function(){var n=rnd(3,12),k=rnd(2,30);return E('sqmix',n+'\u00b2 + '+k,I(n*n+k))});
+  G[1].push(function(){var n=rnd(5,14),k=rnd(1,n*n-1);return E('sqmix',n+'\u00b2 \u2212 '+k,I(n*n-k))});
+  G[1].push(function(){var n=rnd(4,15),k=rnd(2,12);return E('rootmix','\u221a'+(n*n)+' \u00d7 '+k,I(n*k))});
+  G[1].push(function(){var n=rnd(4,15),k=rnd(2,30);return E('rootmix','\u221a'+(n*n)+' + '+k,I(n+k))});
+  G[1].push(function(){var b=rnd(2,9),q=rnd(2,12),c=rnd(2,20);return E('mix',(b*q)+' \u00f7 '+b+' + '+c,I(q+c))});
+  // Hard: brackets, powers, fractions, multi-step
+  G[2].push(function(){var a=rnd(2,15),b=rnd(2,15),c=rnd(2,9);return E('br','('+a+' + '+b+') \u00d7 '+c,I((a+b)*c))});
+  G[2].push(function(){var b=rnd(2,15),a=rnd(b+1,25),c=rnd(2,9);return E('br','('+a+' \u2212 '+b+') \u00d7 '+c,I((a-b)*c))});
+  G[2].push(function(){var a=rnd(1,9),b=rnd(1,9);return E('brpow','('+a+' + '+b+')\u00b2',I((a+b)*(a+b)))});
+  G[2].push(function(){var b=rnd(1,8),a=rnd(b+1,15);return E('brpow','('+a+' \u2212 '+b+')\u00b2',I((a-b)*(a-b)))});
+  G[2].push(function(){var a=rnd(2,9),b=rnd(2,9),c=rnd(2,9),d=rnd(1,a*(b+c)-1);return E('multi',a+' \u00d7 ('+b+' + '+c+') \u2212 '+d,I(a*(b+c)-d))});
+  G[2].push(function(){var a=rnd(2,12),b=rnd(2,12),c=rnd(2,6),d=rnd(1,(a+b)*c-1);return E('multi','('+a+' + '+b+') \u00d7 '+c+' \u2212 '+d,I((a+b)*c-d))});
+  G[2].push(function(){var c=rnd(2,9),q=rnd(2,12),s=c*q,a=rnd(1,s-1);return E('brdiv','('+a+' + '+(s-a)+') \u00f7 '+c,I(q))});
+  G[2].push(function(){var o=pick([[2,3,9],[3,3,5],[4,3,4],[5,3,3],[6,3,3]]),b=o[0],e=rnd(o[1],o[2]);return E('pow',b+sup(e),I(Math.pow(b,e)))});
+  G[2].push(function(){var e=rnd(3,7),n=rnd(2,12);return E('powmix','2'+sup(e)+' + '+n+'\u00b2',I(Math.pow(2,e)+n*n))});
+  G[2].push(function(){var n=rnd(3,6),m=rnd(2,9),k=rnd(2,9);return E('powmix',n+'\u00b3 \u2212 '+m+' \u00d7 '+k,I(n*n*n-m*k))});
+  G[2].push(function(){var n=rnd(4,12),a=rnd(2,9),b=rnd(2,9);return E('multi','\u221a'+(n*n)+' \u00d7 ('+a+' + '+b+')',I(n*(a+b)))});
+  G[2].push(function(){var x=rf(),y=rf();while(y.d===x.d)y=rf();return E('frac',ft(x)+' + '+ft(y),radd(FR(x),FR(y)))});
+  G[2].push(function(){var x=rf(),y=rf(),s;while(y.d===x.d)y=rf();if(cmp(FR(x),FR(y))<0){s=x;x=y;y=s}return E('frac',ft(x)+' \u2212 '+ft(y),rsub(FR(x),FR(y)))});
+  G[2].push(function(){var x=rf(),y=rf();return E('frac',ft(x)+' \u00d7 '+ft(y),rmul(FR(x),FR(y)))});
+  G[2].push(function(){var x=rf();return E('fracpow','('+ft(x)+')\u00b2',rmul(FR(x),FR(x)))});
+  G[2].push(function(){var x=rf(),n=rnd(2,12);return E('fracmix',n+' \u00d7 ('+ft(x)+')',rmul(I(n),FR(x)))});
+
+  // Value gap between the two cards (relative), so pairs are neither identical nor trivially far apart
+  var MINR=[0.08,0.05,0.03], MAXR=[1,0.7,0.4], recent=[];
+  function settle(pr){
+    if(Math.random()<0.5)pr=[pr[1],pr[0]];
+    recent.push(pr[0].text,pr[1].text);
+    while(recent.length>10)recent.shift();
+    return pr;
+  }
+  function makePair(tier){
+    var g=G[tier],fb=null,i,a,b,rel;
+    for(i=0;i<80;i++){
+      a=pick(g)();b=pick(g)();
+      if(a.text===b.text||cmp(a.v,b.v)===0)continue;
+      if(recent.indexOf(a.text)>=0||recent.indexOf(b.text)>=0)continue;
+      if(!fb)fb=[a,b];
+      if(i<40&&a.t===b.t)continue;
+      rel=Math.abs(num(a.v)-num(b.v))/Math.max(Math.abs(num(a.v)),Math.abs(num(b.v)),1);
+      if(rel>=MINR[tier]&&rel<=MAXR[tier])return settle([a,b]);
+    }
+    return settle(fb||[E('add','1 + 1',I(2)),E('add','2 + 2',I(4))]);
+  }
+  /*LOGIC_END*/
+
+  function showLevel(){
+    var t=tierOf(state.score),pips=document.querySelectorAll('#levelRow .pips i'),i;
+    $('levelRow').setAttribute('data-tier',t);
+    $('levelName').textContent=NAMES[t];
+    for(i=0;i<pips.length;i++)pips[i].className=i<=t?'on':'';
+    $('levelNext').textContent=t<2?NAMES[t+1]+' starts at '+STEPS[t]+' points':'Top level reached';
+  }
+
+  function newPair(){
+    state.pair=makePair(tierOf(state.score));
+    el.cards.forEach(function(card,i){
+      var p=state.pair[i],len=p.text.length;
+      card.className='card'+(len>16?' xlong':len>9?' long':'');
+      card.querySelector('.expr').textContent=p.text;
+      card.querySelector('.val').textContent='= '+fmt(p.v);
+    });
+  }
+
+  function showToast(msg,kind){
+    el.toast.textContent=msg;
+    el.toast.className='toast show '+kind;
+    clearTimeout(showToast.t);
+    showToast.t=setTimeout(function(){el.toast.className='toast'},LOCK_MS+150);
+  }
+
+  function updateHud(){
+    el.score.textContent=state.score;
+    el.streak.textContent=state.streak;showLevel();
+  }
+
+  function answer(i){
+    if(!state.running||state.locked)return;
+    state.locked=true;
+    var p=state.pair,win=cmp(p[0].v,p[1].v)>0?0:1;
+    state.answered++;
+    var ok=(i===win);
+    if(ok){
+      var before=tierOf(state.score);state.score++;state.correct++;state.streak++;
+      if(state.streak>state.bestStreak)state.bestStreak=state.streak;
+      el.cards[i].classList.add('right');
+      showToast(tierOf(state.score)>before?'+1  \u00b7  Level up: '+NAMES[tierOf(state.score)]:(state.streak>=3?'+1  \u00b7  '+state.streak+' in a row':'+1'),'good');
+    }else{
+      state.streak=0;
+      el.cards[i].classList.add('wrong');
+      el.cards[win].classList.add('right');
+      showToast('Missed. '+p[win].text.replace(/\s+/g,' ')+' is higher','bad');
+    }
+    el.cards.forEach(function(c){c.classList.add('reveal')});
+    updateHud();
+    setTimeout(function(){
+      state.locked=false;
+      if(state.running)newPair();
+    },ok?LOCK_MS-130:LOCK_MS+250);
+  }
+
+  function tick(){
+    var left=Math.max(0,(state.end-performance.now())/1000);
+    el.time.textContent=Math.ceil(left);
+    el.fill.style.width=(left/DURATION*100)+'%';
+    el.timeStat.classList.toggle('low',left<=5);
+    if(left<=0)finish();
+  }
+
+  function begin(){
+    state.score=0;state.streak=0;state.bestStreak=0;state.answered=0;state.correct=0;state.locked=false;state.running=true;
+    el.start.hidden=true;el.over.hidden=true;
+    updateHud();newPair();
+    state.end=performance.now()+DURATION*1000;
+    clearInterval(state.timer);
+    state.timer=setInterval(tick,100);tick();
+  }
+
+  function finish(){
+    if(!state.running)return;
+    state.running=false;clearInterval(state.timer);
+    el.time.textContent='0';el.fill.style.width='0%';
+    if(state.score>best){best=state.score;try{localStorage.setItem('mathReactionBest',String(best))}catch(e){}}
+    $('finalScore').textContent=state.score;
+    $('bestStreak').textContent=state.bestStreak;
+    $('accuracy').textContent=(state.answered?Math.round(state.correct/state.answered*100):0)+'%';
+    $('bestScore').textContent=best;
+    setTimeout(function(){el.over.hidden=false;$('againBtn').focus()},350);
+  }
+
+  el.cards.forEach(function(c,i){c.addEventListener('click',function(){answer(i)})});
+  $('startBtn').addEventListener('click',begin);
+  $('againBtn').addEventListener('click',begin);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft')answer(0);
+    else if(e.key==='ArrowRight')answer(1);
+  });
+  newPair();
+})();
+</script>
+</body>
+</html>
